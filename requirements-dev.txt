@@ -1,0 +1,7 @@
+# Core dev tools (managed by template)
+
+black==24.8.0
+ruff==0.6.9
+mypy==1.13.0
+pytest==8.3.3
+pre-commit==4.0.1

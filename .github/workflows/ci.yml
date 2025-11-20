@@ -1,0 +1,95 @@
+# Template-ID: ci/python/v1
+# Version: 1.0.9
+# SHA: <auto-filled-by-sync>
+# Notes: Robust pip-based CI. Uses dedicated .venv-ci to avoid repo .venv conflicts.
+# IMPORTANT: Increment Version above if you customize this workflow manually
+
+name: CI (Python)
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements*.txt
+            **/requirements*.txt
+            pyproject.toml
+            **/pyproject.toml
+
+      - name: Create venv
+        run: |
+          python3 -m venv .venv-ci # Clean, conflict-free venv
+
+      - name: Install package and deps
+        run: |
+          source .venv-ci/bin/activate
+          pip install -e .[dev] # Editable install when importing package in tests
+
+      - name: Lint with Ruff
+        run: |
+          source .venv-ci/bin/activate
+          pip install ruff mypy pytest # Ensure QA tooling
+          ruff check .
+
+      - name: Format check
+        run: |
+          . .venv-ci/bin/activate
+          TARGETS="$( [ -d src ] && echo 'src tests' || echo '.' )"
+          black --check $TARGETS --exclude '(\.venv|\.venv-ci|\.git|\.github|dist|build)/'
+
+      - name: Type-check
+        run: |
+          . .venv-ci/bin/activate
+          TARGETS="$( [ -d src ] && echo 'src tests' || echo '.' )"
+          mypy $TARGETS --exclude '(\.venv|\.venv-ci|build|dist|\.git)/'
+
+      - name: Test
+        run: |
+          . .venv-ci/bin/activate
+          pytest -q --maxfail=1 --disable-warnings --cov=. --cov-report=xml
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml-${{ matrix.python-version }}-${{ github.run_attempt }}
+          path: coverage.xml
+
+
+      - name: Build (optional)
+        if: ${{ hashFiles('pyproject.toml','setup.cfg','setup.py') != '' }}
+        run: |
+          . .venv-ci/bin/activate
+          python -m build
+
+      - name: Upload build artifacts
+        if: ${{ hashFiles('pyproject.toml','setup.cfg','setup.py') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.python-version }}
+          path: dist/*

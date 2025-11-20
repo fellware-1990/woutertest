@@ -1,0 +1,28 @@
+# .pre-commit-config.yaml
+# Standard pre-commit setup for Python projects
+
+repos:
+  # Ruff: lint + fix
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+        # Optionally limit files if you have a fixed structure:
+        # files: ^(src|tests)/
+
+  # Black: formatter
+  - repo: https://github.com/psf/black
+    rev: 24.8.0
+    hooks:
+      - id: black
+        # Optional target-version:
+        # args: ["--target-version=py312"]
+
+  # (Optional) Mypy - enable later when your codebase is ready
+  # - repo: https://github.com/pre-commit/mirrors-mypy
+  #   rev: v1.13.0
+  #   hooks:
+  #     - id: mypy
+  #       # For example, only check src/:
+  #       # files: ^src/

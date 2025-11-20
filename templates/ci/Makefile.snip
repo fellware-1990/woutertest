@@ -1,0 +1,71 @@
+# Template-ID: ci/makefile-snip/v1
+# Version: 1.0.2
+# SHA: <auto-filled-by-sync>
+# Notes: Mirrors your existing behavior; adds ensure-venv + coverage. English comments only.
+
+VENV = . .venv/bin/activate &&
+
+.PHONY: ensure-venv run fmt lint type test coverage quality quality-all clean
+
+ensure-venv:
+	@# Create local venv if missing (idempotent)
+	@test -d .venv || python3 -m venv .venv
+
+run: ensure-venv
+	@echo "▶️  Running app..."
+	@$(VENV) python src/main.py
+
+fmt: ensure-venv
+	@echo "🎨 Formatting (ruff --fix + black)…"
+	@$(VENV) ruff check . --fix --quiet
+	@$(VENV) black . --quiet
+	@echo "✅ Formatting ok."
+
+lint: ensure-venv
+	@echo "🔎 Linting (ruff)…"
+	@$(VENV) ruff check . --quiet
+	@echo "✅ Lint clean."
+
+type: ensure-venv
+	@echo "📐 Type-checking (mypy)…"
+	@$(VENV) mypy . --no-error-summary --no-pretty >/dev/null 2>&1 \
+      && echo "✅ Types ok." \
+      || (echo "❌ Type errors found:" && $(VENV) mypy . --show-error-codes)
+
+test: ensure-venv
+	@echo "🧪 Running tests (pytest)…"
+	@$(VENV) pytest -q --tb=no --disable-warnings >/dev/null 2>&1 \
+      && echo "✅ Tests finished." \
+      || (echo "❌ Tests failed. Running with details:" && $(VENV) pytest --tb=short)
+
+coverage: ensure-venv
+	@echo "📊 Coverage (pytest-cov)…"
+	@$(VENV) pytest -q --maxfail=1 --disable-warnings --cov=. --cov-report=term-missing --cov-report=xml
+
+quality:
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo "  🚦 Running full quality suite"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@$(MAKE) fmt
+	@$(MAKE) lint
+	@$(MAKE) type
+	@$(MAKE) test
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo "  ✅ All quality checks passed"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+quality-all: ensure-venv
+    @echo "🧪 Running full quality suite (no fail-fast)"; \
+    fails=0; \
+    echo "🎨 ruff --fix"; $(VENV) ruff check . --fix || fails=1; \
+    echo ""; echo "🎨 black --check"; $(VENV) black . --check || fails=1; \
+    echo ""; echo "📐 mypy"; $(VENV) mypy . || fails=1; \
+    echo ""; echo "🧪 pytest"; $(VENV) pytest -q || fails=1; \
+    echo ""; \
+    if [ "$$fails" -eq 0 ]; then echo "✅ All quality checks passed."; else echo "❌ Some quality checks failed."; exit 1; fi
+
+
+clean:
+	@echo "🧹 Cleaning caches..."
+	@rm -rf .mypy_cache .ruff_cache .pytest_cache **/__pycache__ __pycache__ coverage.xml .coverage dist build
+	@echo "✅ Clean done."
